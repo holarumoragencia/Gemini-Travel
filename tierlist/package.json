@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "studio": "remotion studio",
-    "render": "remotion render TierList ../videos/tierlist-destinos-amigos-1080x1920.mp4"
+    "render": "./render.sh"
   },
   "dependencies": {
     "@remotion/cli": "4.0.535",

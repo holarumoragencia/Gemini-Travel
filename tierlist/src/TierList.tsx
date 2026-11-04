@@ -136,10 +136,8 @@ const Destination: React.FC<{index: number}> = ({index}) => {
   const border = interpolate(fly, [0, 1], [8, 0]);
   const radius = interpolate(fly, [0, 1], [18, 4]);
   const scale = (fly > 0 ? 1 : pop) * landScale;
-  const labelOpacity = interpolate(fly, [0, 0.3], [1, 0], {extrapolateRight: 'clamp'}) * pop;
 
   return (
-    <>
       <div
         style={{
           position: 'absolute',
@@ -157,31 +155,12 @@ const Destination: React.FC<{index: number}> = ({index}) => {
       >
         <Img src={staticFile(d.image)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />
       </div>
-      {labelOpacity > 0 && (
-        <div
-          style={{
-            position: 'absolute',
-            left: 0,
-            width: 1080,
-            top: BOARD.y - 95,
-            textAlign: 'center',
-            fontFamily: 'Arial, Helvetica, sans-serif',
-            fontWeight: 900,
-            fontSize: 64,
-            color: 'white',
-            textShadow: '0 0 18px rgba(0,0,0,0.9), 0 3px 6px rgba(0,0,0,0.9)',
-            opacity: labelOpacity,
-            transform: `scale(${0.8 + 0.2 * pop})`,
-          }}
-        >
-          {d.name}
-        </div>
-      )}
-    </>
   );
 };
 
-export const TierList: React.FC = () => {
+// withVideo=false: solo la capa (fondo transparente), para montarla con ffmpeg
+// sobre el video original sin alterar su color.
+export const TierList: React.FC<{withVideo: boolean}> = ({withVideo}) => {
   const frame = useCurrentFrame();
   const {fps} = useVideoConfig();
   // Las que ya aterrizaron se dibujan primero; la que está en grande queda arriba.
@@ -190,8 +169,8 @@ export const TierList: React.FC = () => {
     return Number(active(a)) - Number(active(b));
   });
   return (
-    <AbsoluteFill style={{background: 'black'}}>
-      <OffthreadVideo src={staticFile('video-base.mp4')} />
+    <AbsoluteFill>
+      {withVideo && <OffthreadVideo src={staticFile('video-base.mp4')} />}
       <Board />
       {order.map((i) => (
         <Destination key={i} index={i} />
