@@ -42,8 +42,9 @@ En [`videos/`](videos/) están los videos listos para usar (12 s, 30 fps):
 
 - `vuelo-rd-1920x1080.mp4`: horizontal (YouTube, web, presentaciones).
 - `vuelo-rd-1080x1920.mp4`: vertical (reels, stories, TikTok).
+- `vuelo-aruba-1920x1080.mp4` / `vuelo-aruba-1080x1920.mp4`: lo mismo, terminando en Aruba (pin en Oranjestad).
 
-Estos no usan Google, así que no necesitan API key. El globo es la imagen satelital **NASA Blue Marble** (dominio público) y el acercamiento termina en un mapa estilizado hecho con **Natural Earth** (dominio público), con República Dominicana resaltada y el pin sobre Santo Domingo. Los créditos aparecen chicos abajo a la derecha.
+Estos no usan Google, así que no necesitan API key. El globo es la imagen satelital **NASA Blue Marble** (dominio público) y el acercamiento termina en un mapa estilizado hecho con **Natural Earth** (dominio público), con el destino resaltado y el pin sobre la ciudad. Los créditos aparecen chicos abajo a la derecha.
 
 Para volver a generarlos, por ejemplo después de cambiar textos, colores o tiempos en `render/scene.html`:
 
@@ -52,7 +53,11 @@ cd render
 npm install
 npm run render            # 1920x1080
 npm run render:vertical   # 1080x1920
+node render.js --dest aruba                     # Aruba horizontal
+node render.js --dest aruba --w 1080 --h 1920   # Aruba vertical
 ```
+
+Para agregar otro destino, sumalo al objeto `DESTINOS` en `render/scene.html`. Hace falta el código ISO 3166 numérico del país (el que usa Natural Earth), las coordenadas del pin y qué parte del ancho de la pantalla ocupa el país al final del zoom.
 
 Se necesitan Node.js, Chromium (lo instala Playwright con `npx playwright install chromium`) y `ffmpeg`.
 

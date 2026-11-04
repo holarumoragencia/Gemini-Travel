@@ -6,7 +6,9 @@
 <style>
   html, body { margin: 0; background: #000; overflow: hidden; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-  #label { position: absolute; left: 0; right: 0; text-align: center; color: #fff;
+  #label { position: absolute; left: 50%; transform: translateX(-50%); text-align: center; color: #fff;
+    white-space: nowrap; padding: .45em 1.1em .55em; border-radius: 14px; background: rgba(6,26,51,.72);
+    border: 1px solid rgba(255,255,255,.18);
     font-family: "Helvetica Neue", Arial, sans-serif; text-shadow: 0 3px 18px rgba(0,0,0,.85); opacity: 0; }
   #label h1 { margin: 0; font-weight: 800; letter-spacing: .03em; }
   #label p { margin: .3em 0 0; font-weight: 400; opacity: .9; letter-spacing: .12em; text-transform: uppercase; }
@@ -26,13 +28,22 @@
 <script>
 const P = new URLSearchParams(location.search);
 const W = +P.get("w") || 1920, H = +P.get("h") || 1080;
+// Destinos disponibles (?dest=rd | aruba). countryId = código ISO 3166 numérico de Natural Earth.
+// fill = fracción del ancho de pantalla que ocupa el país al final del zoom.
+const DESTINOS = {
+  rd: { label: "República Dominicana", sublabel: "Santo Domingo", countryId: "214",
+        pin: [-69.9312, 18.4861], fill: 0.62 },
+  aruba: { label: "Aruba", sublabel: "Oranjestad", countryId: "533",
+        pin: [-70.0358, 12.5092], fill: 0.15, fillV: 0.32, smooth: 3,
+        pinScale: 0.8, labelBelowCountry: true },
+};
+const DEST = DESTINOS[P.get("dest") || "rd"];
 const CFG = {
-  label: P.get("label") || "República Dominicana",
-  sublabel: P.get("sublabel") || "Santo Domingo",
-  countryId: "214",                       // ISO 3166 numérico de República Dominicana
-  pin: [-69.9312, 18.4861],               // Santo Domingo
-  start: [5, 22],                        // centro del globo al arrancar
-  end: [-70.25, 18.85],                   // centro final (el país completo)
+  ...DEST,
+  label: P.get("label") || DEST.label,
+  sublabel: P.get("sublabel") || DEST.sublabel,
+  start: [5, 22],                          // centro del globo al arrancar
+  end: null,                               // centro final: se calcula del contorno del país
   duration: 12,                            // segundos
   color: "#ff4d5a",
 };
@@ -114,7 +125,31 @@ const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t*t*(
 let world, land, borders, dr, drLand;
 const R0 = minDim * 0.40;
 // Tamaño final: el país ocupa ~60 % del ancho (o del alto si es vertical)
-const R1 = (Math.min(W * (W < H ? 0.85 : 0.62), H * 1.2)) / (3.9 * Math.PI / 180 * Math.cos(18.8 * Math.PI / 180));
+let R1, countryRad;   // se calculan al cargar el contorno del país
+
+// Contorno del país como Path2D; con iter > 0 se suaviza (Chaikin) para islas con pocos vértices
+function smoothShape(proj, feature, iter){
+  const rings = []; let cur;
+  d3.geoPath(proj, {
+    moveTo(x, y){ cur = [[x, y]]; rings.push(cur); },
+    lineTo(x, y){ cur.push([x, y]); },
+    closePath(){}, arc(){}, beginPath(){},
+  })(feature);
+  const p = new Path2D();
+  for (let r of rings) {
+    for (let k = 0; k < iter && r.length > 2; k++) {
+      const out = [];
+      for (let i = 0; i < r.length; i++) {
+        const a = r[i], b = r[(i + 1) % r.length];
+        out.push([a[0]*.75 + b[0]*.25, a[1]*.75 + b[1]*.25], [a[0]*.25 + b[0]*.75, a[1]*.25 + b[1]*.75]);
+      }
+      r = out;
+    }
+    r.forEach(([x, y], i) => i ? p.lineTo(x, y) : p.moveTo(x, y));
+    p.closePath();
+  }
+  return p;
+}
 
 function camera(t){
   const rotP = easeInOut(seg(t, 0.0, 6.0));
@@ -154,24 +189,25 @@ function draw(t){
     ctx.globalAlpha = 1;
   }
 
-  // Resaltado de República Dominicana
-  const hiA = smooth(R0 * 2.5, R0 * 9, R);
+  // Resaltado del país de destino
+  const hiA = smooth(4, 40, countryRad * R);       // según el tamaño del país en pantalla
   if (hiA > 0) {
     ctx.save();
     ctx.globalAlpha = hiA;
     ctx.shadowColor = CFG.color; ctx.shadowBlur = 28*dpr;
     ctx.fillStyle = vecA > 0.5 ? "rgba(255,77,90,0.92)" : "rgba(255,77,90,0.55)";
-    ctx.beginPath(); path(dr); ctx.fill();
+    const shape = smoothShape(proj, dr, CFG.smooth || 0);
+    ctx.fill(shape);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, Math.min(3.5, R/R0*0.25))*dpr;
-    ctx.lineJoin = "round"; ctx.beginPath(); path(dr); ctx.stroke();
+    ctx.lineJoin = "round"; ctx.stroke(shape);
     ctx.restore();
   }
 
   // Pin de ubicación
   const pinP = seg(t, 8.3, 9.1);
   const [px, py] = proj(CFG.pin);
-  const size = minDim * 0.12 * dpr;
+  const size = minDim * 0.12 * (CFG.pinScale || 1) * dpr;
   if (pinP > 0) {
     // pulso en el suelo
     for (const off of [0, 0.8]) {
@@ -203,7 +239,9 @@ function draw(t){
   const lab = document.getElementById("label");
   const la = smooth(8.9, 9.6, t);
   lab.style.opacity = la;
-  lab.style.top = (py/dpr + minDim*0.035 + (1-la)*20) + "px";
+  // El texto va debajo del pin, o debajo del país entero si es una isla chica que quedaría tapada
+  const below = CFG.labelBelowCountry ? d3.geoPath(proj).bounds(dr)[1][1] / dpr : py / dpr;
+  lab.style.top = (below + minDim*0.035 + (1-la)*20) + "px";
 }
 
 window.ready = (async () => {
@@ -214,6 +252,12 @@ window.ready = (async () => {
     .filter(f => f.id !== "010" && d3.geoArea(f) < 2 * Math.PI) };
   borders = topojson.mesh(w10, w10.objects.countries, (a, b) => a !== b);
   dr = topojson.feature(w10, w10.objects.countries).features.find(f => f.id === CFG.countryId);
+  const [[x0, y0], [x1, y1]] = d3.geoBounds(dr);
+  CFG.end = [(x0 + x1) / 2, (y0 + y1) / 2];
+  const rad = Math.PI / 180;
+  countryRad = (x1 - x0) * rad * Math.cos(CFG.end[1] * rad);
+  const fill = W < H ? (CFG.fillV || Math.min(0.85, CFG.fill * 1.37)) : CFG.fill;
+  R1 = Math.min(W * fill / countryRad, H * 0.75 / ((y1 - y0) * rad));
   window.draw = draw;
   window.DURATION = CFG.duration;
   draw(0);
