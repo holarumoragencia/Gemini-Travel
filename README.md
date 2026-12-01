@@ -38,11 +38,12 @@ Todo se edita en [`config.js`](config.js):
 
 ## Videos MP4 ya renderizados
 
-En [`videos/`](videos/) están los videos listos para usar (12 s, 30 fps):
+En [`videos/`](videos/) están los videos listos para usar (30 fps; 12 s salvo que se indique otra duración):
 
 - `vuelo-rd-1920x1080.mp4`: horizontal (YouTube, web, presentaciones).
 - `vuelo-rd-1080x1920.mp4`: vertical (reels, stories, TikTok).
 - `vuelo-aruba-1920x1080.mp4` / `vuelo-aruba-1080x1920.mp4`: lo mismo, terminando en Aruba (pin en Oranjestad).
+- `vuelo-margarita-1920x1080.mp4` / `vuelo-margarita-1080x1920.mp4`: versión corta de **6 s**, terminando en Isla Margarita (pin en Porlamar).
 
 Estos no usan Google, así que no necesitan API key. El globo es la imagen satelital **NASA Blue Marble** (dominio público) y el acercamiento termina en un mapa estilizado hecho con **Natural Earth** (dominio público), con el destino resaltado y el pin sobre la ciudad. Los créditos aparecen chicos abajo a la derecha.
 
@@ -55,6 +56,8 @@ npm run render            # 1920x1080
 npm run render:vertical   # 1080x1920
 node render.js --dest aruba                     # Aruba horizontal
 node render.js --dest aruba --w 1080 --h 1920   # Aruba vertical
+node render.js --dest margarita                 # Isla Margarita (6 s por defecto)
+node render.js --dest rd --dur 6                # cualquier destino en otra duración
 ```
 
 Para agregar otro destino, sumalo al objeto `DESTINOS` en `render/scene.html`. Hace falta el código ISO 3166 numérico del país (el que usa Natural Earth), las coordenadas del pin y qué parte del ancho de la pantalla ocupa el país al final del zoom.

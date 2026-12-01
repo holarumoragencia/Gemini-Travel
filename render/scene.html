@@ -36,6 +36,10 @@ const DESTINOS = {
   aruba: { label: "Aruba", sublabel: "Oranjestad", countryId: "533",
         pin: [-70.0358, 12.5092], fill: 0.15, fillV: 0.32, smooth: 3,
         pinScale: 0.8, labelBelowCountry: true },
+  // Margarita es parte de Venezuela: "part" elige el polígono de la isla que contiene ese punto
+  margarita: { label: "Isla Margarita", sublabel: "Porlamar", countryId: "862", part: [-63.95, 11.05],
+        pin: [-63.8506, 10.9577], fill: 0.24, fillV: 0.5, smooth: 1, pinScale: 0.85,
+        labelBelowCountry: true, duration: 6 },
 };
 const DEST = DESTINOS[P.get("dest") || "rd"];
 const CFG = {
@@ -44,7 +48,7 @@ const CFG = {
   sublabel: P.get("sublabel") || DEST.sublabel,
   start: [5, 22],                          // centro del globo al arrancar
   end: null,                               // centro final: se calcula del contorno del país
-  duration: 12,                            // segundos
+  duration: +P.get("dur") || DEST.duration || 12,   // segundos (la línea de tiempo se escala)
   color: "#ff4d5a",
 };
 
@@ -160,7 +164,9 @@ function camera(t){
   return { lonlat, R };
 }
 
-function draw(t){
+const BASE = 12;   // los tiempos de abajo están escritos para un video de 12 s
+function draw(tReal){
+  const t = tReal * BASE / CFG.duration;
   const { lonlat, R } = camera(t);
   const vecA = smooth(R0 * 7, R0 * 18, R);              // de satélite a mapa estilizado
   gl.viewport(0, 0, W*dpr, H*dpr);
@@ -252,6 +258,10 @@ window.ready = (async () => {
     .filter(f => f.id !== "010" && d3.geoArea(f) < 2 * Math.PI) };
   borders = topojson.mesh(w10, w10.objects.countries, (a, b) => a !== b);
   dr = topojson.feature(w10, w10.objects.countries).features.find(f => f.id === CFG.countryId);
+  if (CFG.part && dr.geometry.type === "MultiPolygon") {
+    const coords = dr.geometry.coordinates.find((c) => d3.geoContains({ type: "Polygon", coordinates: c }, CFG.part));
+    dr = { type: "Feature", properties: dr.properties, geometry: { type: "Polygon", coordinates: coords } };
+  }
   const [[x0, y0], [x1, y1]] = d3.geoBounds(dr);
   CFG.end = [(x0 + x1) / 2, (y0 + y1) / 2];
   const rad = Math.PI / 180;
